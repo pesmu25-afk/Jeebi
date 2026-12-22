@@ -1,0 +1,105 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>جيبي</title>
+<meta name="claude:search" content="جيبي: تطبيق مصاريف بالدينار العراقي مع محافظ وتحليل وميزانية وأصول وديون ومساعد ذكي. Iraqi dinar expense and budget tracker.">
+<style>
+:root{--bg:#f5f4fa;--card:#fff;--fg:#1b1930;--mut:#706d88;--ac:#5b4bd6;--on:#fff;--line:#e2dfef;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12111c;--card:#1c1a2b;--fg:#eeecfa;--mut:#9b97b5;--ac:#a99cff;--on:#171430;--line:#302d45;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12111c;--card:#1c1a2b;--fg:#eeecfa;--mut:#9b97b5;--ac:#a99cff;--on:#171430;--line:#302d45;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px 12px 90px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+.r{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.r>*{flex:1}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0;width:100%}
+.r>button{width:auto}button.p{background:var(--ac);color:var(--on);border-color:var(--ac)}
+input,select{margin:4px 0}small{color:var(--mut)}h1{margin:4px 0;font-size:30px}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--ac)}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{border:0;font-size:12px;padding:10px 0}nav .p{border-radius:0}
+.ans{white-space:pre-wrap}
+</style></head><body><main id="v"></main><nav id="n"></nav><script>
+const $=i=>document.getElementById(i),W=['كاش','بطاقة','مصرف'],
+T={exp:'مصروف',inc:'دخل',owe:'دين عليّ',due:'أطلبه'},
+C={exp:['أكل','نقل','بيت','فواتير','صحة','تسوق','أخرى'],inc:['راتب','شغل حر','تجارة','هدية','أخرى'],owe:['دين'],due:['دين']},
+P={home:'🏠 الرئيسية',stats:'📊 التحليل',budget:'🎯 الميزانية',assets:'🏦 الأصول',chat:'✨ المساعد'};
+let S={items:[],open:[0,0,0]},page='home',AI=null,D=null,img=false,ans='',draft={type:'exp'};
+try{S=JSON.parse(localStorage.getItem('m1'))||S}catch(e){}
+S.lim||={};S.assets||=[];S.goals||=[];
+const keep=()=>{try{localStorage.setItem('m1',JSON.stringify(S))}catch(e){}};
+const done=()=>{keep();draw()};
+const fmt=n=>Math.round(n).toLocaleString('en')+' د.ع';
+const num=s=>+String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g,'');
+function h(tag,a,...k){const e=document.createElement(tag);Object.assign(e,a);e.append(...k.flat().filter(x=>x!=null&&x!==false));return e}
+const card=(...k)=>h('div',{className:'c'},...k),row=(...k)=>h('div',{className:'r'},...k),sm=t=>h('small',{},t),
+btn=(t,f,c)=>h('button',{textContent:t,onclick:f,className:c||''}),
+inp=(ph,v,n)=>h('input',{placeholder:ph,value:v||'',inputMode:n?'numeric':'text'}),
+sel=(list,v)=>{const s=h('select',{},list.map(([k,t])=>new Option(t,k)));if(v!=null)s.value=v;return s},
+bar=p=>h('div',{className:'bar'},h('i',{style:'width:'+Math.min(100,p)+'%'}));
+const wl=W.map((n,i)=>[i,n]);
+const bal=w=>S.items.reduce((a,i)=>{if(i.type==='tr')return a+(i.to===w?i.amt:0)-(i.w===w?i.amt:0);return a+(i.w===w&&!i.done?(i.type==='inc'||i.type==='owe'?i.amt:-i.amt):0)},S.open[w]);
+const total=()=>bal(0)+bal(1)+bal(2);
+const when=i=>{const[d,m,y]=i.date.split('/');return new Date(y,m-1,d)};
+const month=t=>S.items.filter(i=>i.type===t&&when(i).getMonth()===new Date().getMonth()&&when(i).getFullYear()===new Date().getFullYear());
+const sum=a=>a.reduce((s,i)=>s+i.amt,0);
+const byCat=()=>month('exp').reduce((o,i)=>(o[i.cat]=(o[i.cat]||0)+i.amt,o),{});
+const del=(list,x)=>{const b=btn('حذف',()=>{if(b.dataset.s){list.splice(list.indexOf(x),1);done()}else{b.dataset.s=1;b.textContent='متأكد؟'}});return b};
+const item=i=>card(h('b',{},fmt(i.amt)+(i.done?' ✓ مسدد':'')),h('div',{},[T[i.type]||'نقل',i.cat,i.note,W[i.w]+(i.type==='tr'?' ← '+W[i.to]:''),i.date].filter(Boolean).join(' · ')),
+row((i.type==='owe'||i.type==='due')&&!i.done?btn('تم التسديد',()=>{i.done=true;done()}):null,del(S.items,i)));
+const today=()=>new Date().toLocaleDateString('en-GB');
+
+function addBox(){
+const type=sel(Object.entries(T),draft.type),cat=sel(C[draft.type].map(c=>[c,c]),draft.cat),w=sel(wl,draft.w),amt=inp('المبلغ',draft.amt,1),note=inp('ملاحظة أو اسم الشخص',draft.note);
+const save=()=>({type:type.value,cat:cat.value,w:+w.value,amt:num(amt.value),note:note.value});
+type.onchange=()=>{draft={...save(),type:type.value,cat:undefined};draw()};
+return card(row(type,amt),row(cat,w),note,btn('حفظ',()=>{const x=save();if(!x.amt)return amt.focus();S.items.push({...x,date:today()});draft={type:x.type};done()},'p'))}
+
+function aiBox(){
+if(!AI)return null;
+const t=inp('مثال: صرفت ١٠ آلاف غدا كاش'),st=sm(''),file=h('input',{type:'file',accept:'image/*',capture:'environment',hidden:true});
+async function read(images){st.textContent='جاي أحلل…';
+try{const j=await AI.json('استخرج معاملة واحدة بالدينار العراقي من '+(images?'صورة الوصل':'هذا الكلام العراقي: '+t.value)+'. أرجع JSON فقط {"type":"exp|inc|owe|due","amount":number,"cat":string,"wallet":0|1|2,"note":string}. wallet: 0 كاش، 1 بطاقة، 2 مصرف. owe دين عليّ، due أطلبه. الفئات: '+JSON.stringify(C),images?{images}:{});
+const type=T[j.type]?j.type:'exp';draft={type,cat:C[type].includes(j.cat)?j.cat:C[type][0],w:W[j.wallet]?j.wallet:0,amt:Math.round(+j.amount)||'',note:String(j.note||'')};page='home';draw()}
+catch(e){st.textContent='ما گدرت أحلل، جرّب مرة ثانية.'}}
+file.onchange=async()=>{try{const m=await createImageBitmap(file.files[0]),k=Math.min(1,1400/Math.max(m.width,m.height)),c=h('canvas',{width:m.width*k,height:m.height*k});c.getContext('2d').drawImage(m,0,0,c.width,c.height);c.toBlob(b=>read([b]),'image/jpeg',.85)}catch(e){st.textContent='ما انفتحت الصورة'}};
+let mic=null;
+if(D){let on=false;D.onFinal(({text})=>t.value+=' '+text);D.onState(({state})=>{on=state==='listening';mic.textContent=on?'⏹ وقّف':'🎤 احچي'});
+mic=btn('🎤 احچي',()=>(on?D.stop():D.start()).catch(()=>st.textContent='استخدم مايك الكيبورد'))}
+return card(t,row(mic,img?btn('📷 وصل',()=>file.click()):null,btn('حلّل',()=>t.value.trim()&&read(),'p')),file,st)}
+
+const views={
+home(){
+const a=inp('المبلغ',0,1),f=sel(wl,0),to=sel(wl,1),w2=sel(wl,0),real=inp('الرصيد الصحيح',0,1);a.value=real.value='';
+const since=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return sum(S.items.filter(i=>i.type==='exp'&&when(i)>=d))};
+return[card(sm('رصيدك الحالي'),h('h1',{},fmt(total())),row(W.map((n,i)=>h('div',{},sm(n),h('div',{},fmt(bal(i)))))),sm('صرف اليوم '+fmt(since(0))+' · آخر ٧ أيام '+fmt(since(6)))),
+aiBox(),addBox(),
+h('details',{className:'c'},h('summary',{},'نقل بين المحافظ أو تصحيح رصيد'),row(f,to),a,btn('انقل',()=>{if(num(a.value)&&f.value!==to.value){S.items.push({type:'tr',w:+f.value,to:+to.value,amt:num(a.value),date:today()});done()}}),w2,real,btn('صحّح',()=>{if(real.value){S.open[w2.value]+=num(real.value)-bal(+w2.value);done()}})),
+...S.items.slice(-15).reverse().map(item)]},
+stats(){
+const by=Object.entries(byCat()).sort((a,b)=>b[1]-a[1]),all=sum(month('exp')),col=['#7c6cf0','#f0a03c','#2fb6a0','#e5617e','#4b9be8','#9bbf45','#a0a0b0'];let p=0;
+const g=by.map(([,v],i)=>col[i]+' '+p+'% '+(p+=v/all*100)+'%').join();
+return[card(sm('مصروف هذا الشهر'),h('h1',{},fmt(all)),sm('الدخل '+fmt(sum(month('inc')))),all?h('div',{style:`width:180px;height:180px;border-radius:50%;margin:12px auto;background:conic-gradient(${g})`}):null),
+...by.map(([c,v],i)=>card(row(h('b',{style:'color:'+col[i]},c),sm(fmt(v)+' · '+Math.round(v/all*100)+'%')),bar(v/all*100)))]},
+budget(){const by=byCat();return[sm('حدد حد شهري لكل فئة'),...C.exp.map(c=>{const l=S.lim[c]||0,v=by[c]||0,i=inp('حدد الحد',l||'',1);i.onchange=()=>{S.lim[c]=num(i.value);done()};
+return card(h('b',{},c),h('div',{},sm('صرفت '+fmt(v)+(l?(v>l?' · ⚠️ تجاوزت الحد':' · باقي '+fmt(l-v)):''))),l?bar(v/l*100):null,i)})]},
+assets(){
+const open=t=>S.items.filter(i=>i.type===t&&!i.done),av=sum(S.assets);
+const an=inp('اسم الأصل (سيارة، عقار…)'),av2=inp('قيمته',0,1),gn=inp('اسم الهدف'),gt=inp('المبلغ المطلوب',0,1);av2.value=gt.value='';
+return[card(sm('صافي ثروتك'),h('h1',{},fmt(total()+av+sum(open('due'))-sum(open('owe')))),sm(`الحسابات ${fmt(total())} · الأصول ${fmt(av)} · أطلب ${fmt(sum(open('due')))} · مطلوب ${fmt(sum(open('owe')))}`)),
+card(h('b',{},'أصولك'),S.assets.map(x=>row(h('span',{},x.name+' · '+fmt(x.amt)),del(S.assets,x))),an,av2,btn('أضف أصل',()=>{if(an.value&&num(av2.value)){S.assets.push({name:an.value,amt:num(av2.value)});done()}})),
+card(h('b',{},'الأهداف والمدخرات'),S.goals.map(x=>{const i=inp('المجموع هسه',x.saved||'',1);i.onchange=()=>{x.saved=num(i.value);done()};return h('div',{},row(h('span',{},x.name+' · '+fmt(x.amt)),del(S.goals,x)),bar((x.saved||0)/x.amt*100),i)}),gn,gt,btn('أضف هدف',()=>{if(gn.value&&num(gt.value)){S.goals.push({name:gn.value,amt:num(gt.value)});done()}})),
+h('h3',{},'الديون'),...[...open('owe'),...open('due')].map(item)]},
+chat(){
+if(!AI)return[card('المساعد ما متوفر بهذا العرض.')];
+const q=inp('اكتب سؤالك…'),out=h('div',{className:'c ans',hidden:!ans},ans);let busy=false;
+const ask=async x=>{if(busy||!x.trim())return;busy=true;out.hidden=false;out.textContent='جاي أفكر…';
+try{ans=(await AI('أنت محاسب شخصي. جاوب باللهجة العراقية باختصار وبالأرقام من البيانات فقط. التاريخ '+today()+'\nالبيانات: '+JSON.stringify({wallets:W.map((n,i)=>[n,bal(i)]),limits:S.lim,goals:S.goals,items:S.items.slice(-150)})+'\nالسؤال: '+x,{onText:({text})=>out.textContent=text})).text;out.textContent=ans}
+catch(e){out.textContent='ما گدرت أجاوب هسه.'}busy=false};
+return[h('h3',{},'✨ المساعد'),...['شلون أوفر أكثر؟','وين راح أكثر صرف؟','شگد أگدر أصرف لنهاية الشهر؟'].map(x=>card(btn(x,()=>ask(x)))),q,btn('اسأل',()=>ask(q.value),'p'),out]}};
+
+function draw(){
+$('v').replaceChildren(...views[page]().filter(Boolean));
+$('n').replaceChildren(...Object.entries(P).map(([k,t])=>btn(t,()=>{page=k;draw();scrollTo(0,0)},k===page?'p':'')))}
+draw();
+(async()=>{AI=await window.claude?.use?.('sample');if(!AI)return;draw();
+img=!!(await AI.limits().catch(()=>({}))).images;D=await window.claude.use('dictation');draw()})();
+</script></body></html>
