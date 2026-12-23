@@ -1,59 +1,33 @@
-name: Build APK
+name: APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
-      - name: Create project
-        run: |
-          mkdir -p app/src/main/assets app/src/main/java/com/example/jeebi
-          cp index.html app/src/main/assets/
-          cat > settings.gradle <<'X'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          include ':app'
-          X
-          cat > app/build.gradle <<'X'
-          plugins { id 'com.android.application' version '8.5.2' }
-          android {
-            namespace 'com.example.jeebi'
-            compileSdk 34
-            defaultConfig { applicationId 'com.example.jeebi'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
-          }
-          X
-          cat > app/src/main/AndroidManifest.xml <<'X'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="جيبي" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-              <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN"/>
-                  <category android:name="android.intent.category.LAUNCHER"/>
-                </intent-filter>
-              </activity>
-            </application>
-          </manifest>
-          X
-          cat > app/src/main/java/com/example/jeebi/MainActivity.java <<'X'
-          package com.example.jeebi;
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.WebView;
-          public class MainActivity extends Activity {
-            @Override protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              WebView w = new WebView(this);
-              w.getSettings().setJavaScriptEnabled(true);
-              w.getSettings().setDomStorageEnabled(true);
-              w.loadUrl("file:///android_asset/index.html");
-              setContentView(w);
-            }
-          }
-          X
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with: { name: jeebi-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: |
+          mkdir www
+          cp index.html icon-*.png www/
+          npm init -y
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor/local-notifications@7 @capgo/capacitor-native-biometric@7
+          npx cap init Jeebi com.jeebi.app --web-dir www
+          npx cap add android
+          sed -i 's/>Jeebi</>جيبي</g' android/app/src/main/res/values/strings.xml
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            for n in ic_launcher ic_launcher_round; do cp icon-192.png $d/$n.png; done
+          done
+          cd android && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../jeebi.apk
+      - run: gh release create v${{ github.run_number }} jeebi.apk --title "Jeebi ${{ github.run_number }}" --notes APK
+        env:
+          GH_TOKEN: ${{ github.token }}
