@@ -72,7 +72,7 @@ P={debts:'🤝\nالديون',home:'🏠\nالرئيسية',wallets:'👛\nال�
 let S={items:[],open:[0,0,0]},page='home',AI=null,D=null,img=false,ans='',draft={type:'exp'},sheet=false,statType='exp',editW=-1;
 try{S=JSON.parse(localStorage.getItem('m1'))||S}catch(e){}
 S.lim||={};S.wallets||=[{n:'كاش',ic:'💵',t:'كاش'},{n:'بطاقة',ic:'💳',t:'بطاقة'},{n:'مصرف',ic:'🏦',t:'حساب مصرفي'}];W.push(...S.wallets.map(x=>x.n));S.assets||=[];S.goals||=[];
-const keep=()=>{try{localStorage.setItem('m1',JSON.stringify(S))}catch(e){}};
+const keep=()=>{if(snap!==null&&payload()!==snap){snap=payload();S.dirty=1;S.t=Date.now();clearTimeout(timer);timer=setTimeout(push,2000)}store()};
 const done=()=>{keep();draw()};
 // العملات: الرمز، الاسم، الإنكليزي، المختصر، المراتب العشرية
 const CUR='IQD|دينار عراقي|Iraqi dinar|د.ع|0;USD|دولار أمريكي|US dollar|$|2;SAR|ريال سعودي|Saudi riyal|ر.س|2;AED|درهم إماراتي|UAE dirham|د.إ|2;KWD|دينار كويتي|Kuwaiti dinar|د.ك|3;QAR|ريال قطري|Qatari riyal|ر.ق|2;BHD|دينار بحريني|Bahraini dinar|د.ب|3;OMR|ريال عماني|Omani rial|ر.ع|3;JOD|دينار أردني|Jordanian dinar|د.أ|3;SYP|ليرة سورية|Syrian pound|ل.س|0;LBP|ليرة لبنانية|Lebanese pound|ل.ل|0;ILS|شيكل (فلسطين)|Shekel|₪|2;EGP|جنيه مصري|Egyptian pound|ج.م|2;SDG|جنيه سوداني|Sudanese pound|ج.س|2;LYD|دينار ليبي|Libyan dinar|د.ل|3;TND|دينار تونسي|Tunisian dinar|د.ت|3;DZD|دينار جزائري|Algerian dinar|د.ج|2;MAD|درهم مغربي|Moroccan dirham|د.م|2;MRU|أوقية موريتانية|Mauritanian ouguiya|أ.م|2;YER|ريال يمني|Yemeni rial|ر.ي|0;SOS|شلن صومالي|Somali shilling|ش.ص|0;DJF|فرنك جيبوتي|Djiboutian franc|ف.ج|0;KMF|فرنك قمري|Comorian franc|ف.ق|0'.split(';').map(x=>x.split('|'));
@@ -336,7 +336,7 @@ try{const C=window.Capacitor;if(C?.isNativePlatform?.()){const{uri}=await C.Plug
 else{const a=h('a',{href:URL.createObjectURL(new Blob([data],{type:'application/json'})),download:name});document.body.append(a);a.click();a.remove();bkMsg='إذا ما نزل الملف، جربه من تطبيق APK.';draw()}}
 catch(e){if(!/cancel/i.test(e.message)){bkMsg='ما صار النسخ: '+e.message;draw()}}}
 async function restore(){for(const r of pending.rec||[])await notify({id:r.id,title:'جيبي',body:'موعد: '+r.name,schedule:{on:{day:r.day,hour:9,minute:0},allowWhileIdle:true}});
-const keepPin={pin:S.pin,bio:S.bio,user:S.user,made:S.made,skipped:S.skipped};try{localStorage.setItem('m1',JSON.stringify({...pending,...keepPin}));location.reload()}catch(e){bkMsg='ما صار الاسترجاع.';draw()}}
+const keepPin={pin:S.pin,bio:S.bio,user:S.user,made:S.made,skipped:S.skipped};try{localStorage.setItem('m1',JSON.stringify({...pending,...keepPin,dirty:1,t:Date.now()}));location.reload()}catch(e){bkMsg='ما صار الاسترجاع.';draw()}}
 function backupView(back){const file=h('input',{type:'file',accept:'.json,application/json',hidden:true});
 file.onchange=async()=>{pending=null;try{const j=JSON.parse(await file.files[0].text());if(j.app!=='jeebi'||!Array.isArray(j.data?.items))throw 0;pending=j.data;bkMsg=''}catch(e){bkMsg='هذا مو ملف نسخة احتياطية صالح.'}draw()};
 return[back('النسخ الاحتياطي'),card(sm('احفظ الملف بمكان خارج التطبيق، مثل Drive أو واتساب لنفسك. بيه كل بياناتك.'),btn('💾 سوي نسخة احتياطية',backup,'p')),
@@ -349,32 +349,45 @@ if(sheet){sheet=false;editRef=null}else if(sub==='person')sub='';else if(page===
 draw()}
 window.Capacitor?.Plugins?.App?.addListener('backButton',goBack);
 // ضع هنا قيم مشروع Firebase (apiKey و projectId)
-const FB={key:'',project:''},FREE=5;
+const FB={key:'AIzaSyCfDLnb8hSiqECuaBr92d-1TtcmeVEAxsg',db:'https://jeebi-729c8-default-rtdb.europe-west1.firebasedatabase.app'},FREE=5;
 let authMode='signup',authMsg='';
 function countMoves(){let n=0;for(const i of S.items)if(!i.seen){i.seen=1;n++}if(n){S.made=(S.made||0)+n;keep()}}
 const mustJoin=()=>!!FB.key&&(S.made||0)>=FREE,gate=()=>!S.user&&(!S.skipped||mustJoin());
 async function api(op,body){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+op+'?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error?.message||'ERR');return j}
 const ERR={EMAIL_EXISTS:'هذا الإيميل مسجل من قبل.',INVALID_LOGIN_CREDENTIALS:'الإيميل أو كلمة السر غلط.',INVALID_EMAIL:'الإيميل غير صحيح.',WEAK_PASSWORD:'كلمة السر ضعيفة، ٦ أحرف على الأقل.',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات هواي، جرّب بعدين.'};
 const errText=e=>ERR[String(e.message).split(' ')[0]]||'تعذر الاتصال، تأكد من الإنترنت.';
-const userDoc=(uid,token,opt)=>FB.project?fetch('https://firestore.googleapis.com/v1/projects/'+FB.project+'/databases/(default)/documents/users/'+uid,{...opt,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}}).catch(()=>{}):null;
+// المزامنة: بيانات كل مستخدم في users/{uid}
+const LOCAL=['user','pin','bio','skipped','dirty','t'],payload=()=>JSON.stringify(S,(k,v)=>LOCAL.includes(k)?undefined:v);
+let snap=null,timer=0,pushing=Promise.resolve(true);
+async function token(){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(S.user.rt)}),j=await r.json();if(!r.ok)throw Error(j.error?.message||'ERR');return j.id_token}
+async function cloud(method,body){const r=await fetch(FB.db+'/users/'+S.user.uid+'.json?auth='+await token(),{method,body:body&&JSON.stringify(body)});if(!r.ok)throw Error('DB');return r.json()}
+const store=()=>{try{localStorage.setItem('m1',JSON.stringify(S))}catch(e){}};
+function push(){return pushing=pushing.then(async()=>{if(!S.user)return false;const t=S.t||Date.now(),data=payload();try{await cloud('PUT',{t,data,name:S.user.name,email:S.user.email});if(data===payload()){S.dirty=0;S.t=t;store()}return true}catch(e){return false}})}
+function load(r){const local=Object.fromEntries(LOCAL.map(k=>[k,S[k]]));S={...JSON.parse(r.data),...local,t:r.t,dirty:0};store();location.reload()}
+async function sync(login){if(!S.user)return;try{const r=await cloud('GET');
+if(login){if(r?.data&&(!S.items.length||confirm('بحسابك بيانات محفوظة. موافق = حمّلها لهذا الهاتف. إلغاء = ارفع بيانات الهاتف بدلها.')))return load(r);S.t=Date.now();await push()}
+else if(S.dirty||!r?.data)await push();else if(r.t>(S.t||0))load(r)}catch(e){}}
+async function logout(msg){msg.textContent='لحظة…';clearTimeout(timer);if(!await push()){msg.textContent='ما كدرنا نرفع بياناتك، تأكد من الإنترنت وجرّب مرة ثانية.';return}
+if(S.rec?.length)await window.Capacitor?.Plugins?.LocalNotifications?.cancel({notifications:S.rec.map(r=>({id:r.id}))}).catch(()=>{});
+S={items:[],open:[0,0,0],set:S.set,onboarded:S.onboarded,pin:S.pin,bio:S.bio};store();location.reload()}
 function authView(){const up=authMode==='signup',rs=authMode==='reset',field=(ph,type,v)=>h('input',{type,placeholder:ph,value:v||''});
 const name=field('الاسم','text',S.profile?.name),email=field('الإيميل','email',S.profile?.email),pass=field('كلمة السر','password'),msg=sm(authMsg);
 const go=m=>{authMode=m;authMsg='';draw()},say=t=>{msg.textContent=t;local(msg)};let busy=false;
 const submit=async()=>{if(busy)return;const e=email.value.trim();if((up&&!name.value.trim())||!e||(!rs&&!pass.value))return say('املأ كل الحقول.');if(!FB.key)return say('خدمة الحسابات بعدها ما مربوطة.');busy=true;say('لحظة…');
 try{if(rs){await api('sendOobCode',{requestType:'PASSWORD_RESET',email:e});say('إذا الإيميل مسجل، راح يوصلك رابط لتغيير كلمة السر.')}
 else{const j=await api(up?'signUp':'signInWithPassword',{email:e,password:pass.value,returnSecureToken:true});const nm=up?name.value.trim():j.displayName||S.profile?.name||'';
-if(up){await api('update',{idToken:j.idToken,displayName:nm}).catch(()=>{});await userDoc(j.localId,j.idToken,{method:'PATCH',body:JSON.stringify({fields:{name:{stringValue:nm},email:{stringValue:e},createdAt:{timestampValue:new Date().toISOString()}}})})}
-S.user={uid:j.localId,email:e,name:nm};Object.assign(S.profile||={},{email:e,name:nm||S.profile?.name});authMsg='';done()}}catch(x){say(errText(x))}busy=false};
+if(up){await api('update',{idToken:j.idToken,displayName:nm}).catch(()=>{});}
+S.user={uid:j.localId,email:e,name:nm,rt:j.refreshToken};Object.assign(S.profile||={},{email:e,name:nm||S.profile?.name});authMsg='';done();await sync(true)}}catch(x){say(errText(x))}busy=false};
 return[h('div',{className:'brand'},logo(),h('h2',{className:'wordmark'},'جيبي')),h('h2',{},rs?'نسيت كلمة السر':up?'إنشاء حساب':'تسجيل الدخول'),
 mustJoin()?card(sm('خلصت الخمس حركات المجانية. سوي حساب حتى تكمل، وبياناتك تبقى مثل ما هي.')):null,
-card(up?name:null,email,rs?null:pass,btn(rs?'أرسل رابط التغيير':up?'سوي الحساب':'دخول',submit,'p'),msg,up?sm('بالتسجيل، ينحفظ اسمك وإيميلك عند مطور التطبيق.'):null),
+card(up?name:null,email,rs?null:pass,btn(rs?'أرسل رابط التغيير':up?'سوي الحساب':'دخول',submit,'p'),msg,up?sm('بالتسجيل، تنحفظ بياناتك (الاسم والإيميل والحسابات) بقاعدة بيانات التطبيق، ومطور التطبيق يكدر يطلع عليها.'):null),
 !rs&&!up?btn('نسيت كلمة السر؟',()=>go('reset'),'link'):null,
 btn(up?'عندي حساب، تسجيل الدخول':'ما عندي حساب، إنشاء حساب',()=>go(up?'login':'signup'),'link'),
 mustJoin()?null:btn('تخطي',()=>{S.skipped=true;done()},'link')]}
 function accountCard(){if(!S.user)return card(sm('ما مسجل دخول.'),btn('تسجيل الدخول',()=>{S.skipped=false;authMode='login';sub='';done()},'p'));
 const pass=h('input',{type:'password',placeholder:'كلمة السر لتأكيد الحذف'}),msg=sm('');
-return card(h('b',{},S.user.email),btn('تسجيل الخروج',()=>{delete S.user;authMode='login';sub='';done()}),pass,btn('حذف الحساب نهائياً',async()=>{if(!pass.value)return pass.focus();
-try{const j=await api('signInWithPassword',{email:S.user.email,password:pass.value,returnSecureToken:true});await userDoc(j.localId,j.idToken,{method:'DELETE'});await api('delete',{idToken:j.idToken});delete S.user;sub='';done()}catch(e){msg.textContent=errText(e);local(msg)}},'danger'),msg)}
+return card(h('b',{},S.user.email),btn('تسجيل الخروج',()=>logout(msg)),pass,btn('حذف الحساب نهائياً',async()=>{if(!pass.value)return pass.focus();
+try{const j=await api('signInWithPassword',{email:S.user.email,password:pass.value,returnSecureToken:true});const d=await fetch(FB.db+'/users/'+j.localId+'.json?auth='+j.idToken,{method:'DELETE'});if(!d.ok)throw Error('DB');await api('delete',{idToken:j.idToken});delete S.user;sub='';done()}catch(e){msg.textContent=errText(e);local(msg)}},'danger'),msg)}
 let editA=0,step=1,lastNav='';
 function welcome(){
 const pr=S.profile||={},field=(ph,k,type)=>{const i=h('input',{type,placeholder:ph,value:pr[k]||''});i.oninput=()=>{pr[k]=i.value;keep()};return i};
@@ -434,6 +447,7 @@ $('n').replaceChildren(...['wallets','assets','home','debts','settings'].map(k=>
 b.innerHTML='<i><svg viewBox="0 0 24 24"><path d="'+NI[k]+'"/></svg></i>';b.append(h('span',{},t.split('\n')[1]));return b}));lastNav=page;local($('v'));local($('n'))}
 mq.addEventListener('change',()=>draw());
 draw();
+snap=payload();sync();addEventListener('online',()=>sync());
 (async()=>{AI=await window.claude?.use?.('sample');if(!AI)return;draw();
 img=!!(await AI.limits().catch(()=>({}))).images;D=await window.claude.use('dictation');draw()})();
 </script></body></html>
