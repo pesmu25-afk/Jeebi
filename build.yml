@@ -14,7 +14,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: |
+      - env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          test -n "$KEYSTORE" || { echo 'KEYSTORE secret is missing'; exit 1; }
+          echo "$KEYSTORE" | base64 -d > debug.keystore
           mkdir www
           cp index.html icon-*.png www/
           npm init -y
@@ -26,6 +30,55 @@ jobs:
           for d in android/app/src/main/res/mipmap-*; do
             for n in ic_launcher ic_launcher_round; do cp icon-192.png $d/$n.png; done
           done
+          cat > native.py <<'PY'
+          import os, shutil
+          base = 'android/app/src/main/'
+          def put(path, text):
+              os.makedirs(os.path.dirname(base + path), exist_ok=True)
+              open(base + path, 'w', encoding='utf-8').write(text)
+          A = 'xmlns:android="http://schemas.android.com/apk/res/android"'
+          # أيقونات الإشعارات
+          put('res/drawable/ic_stat_jeebi.xml', f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFFFF" android:pathData="M12,2a3,3 0,1 0,0.01 0zM4,10h16v4a8,8 0,0 1,-16 0z"/></vector>')
+          os.makedirs(base + 'res/drawable-nodpi', exist_ok=True)
+          shutil.copy('icon-192.png', base + 'res/drawable-nodpi/jeebi_large.png')
+          # ودجت الإضافة السريعة
+          put('res/drawable/widget_bg.xml', f'<shape {A}><solid android:color="#5B4BD6"/><corners android:radius="22dp"/></shape>')
+          put('res/layout/add_widget.xml', f'<TextView {A} android:id="@+id/add" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:gravity="center" android:text="＋ إضافة" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>')
+          put('res/xml/add_widget_info.xml', f'<appwidget-provider {A} android:minWidth="110dp" android:minHeight="40dp" android:initialLayout="@layout/add_widget" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:widgetCategory="home_screen"/>')
+          put('java/com/jeebi/app/AddWidget.java', """package com.jeebi.app;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.widget.RemoteViews;
+
+          public class AddWidget extends AppWidgetProvider {
+              @Override
+              public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+                  Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("jeebi://add"), c, MainActivity.class);
+                  PendingIntent p = PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  for (int id : ids) {
+                      RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.add_widget);
+                      v.setOnClickPendingIntent(R.id.add, p);
+                      m.updateAppWidget(id, v);
+                  }
+              }
+          }
+          """)
+          path = base + 'AndroidManifest.xml'
+          x = open(path, encoding='utf-8').read()
+          link = '<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="jeebi"/></intent-filter>'
+          widget = '<receiver android:name=".AddWidget" android:exported="false" android:label="إضافة سريعة"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/add_widget_info"/></receiver>'
+          assert '</activity>' in x and '</application>' in x
+          x = x.replace('</activity>', link + '</activity>', 1).replace('</application>', widget + '</application>')
+          open(path, 'w', encoding='utf-8').write(x)
+          PY
+          python3 native.py
+          echo "android { signingConfigs { debug { storeFile file('../../debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } } }" >> android/app/build.gradle
+          sed -i 's/versionCode 1$/versionCode ${{ github.run_number }}/' android/app/build.gradle
           cd android && ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../jeebi.apk
       - run: gh release create v${{ github.run_number }} jeebi.apk --title "Jeebi ${{ github.run_number }}" --notes APK
