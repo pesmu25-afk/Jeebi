@@ -7,7 +7,8 @@ def put(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'w', encoding='utf-8').write(text)
 A = 'xmlns:android="http://schemas.android.com/apk/res/android"'
-put(res+'/drawable/ic_stat_jeebi.xml', f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFF" android:pathData="M4,8h16v7a8,7 0,0 1,-16 0z M12,1a3,3 0,1 0,0.01 0z"/></vector>')
+# أيقونة الإشعار الصغيرة: شعار جيبي (العملة والجيب) بلون أبيض، أندرويد ما يقبل ألوان هنا
+put(res+'/drawable/ic_stat_jeebi.xml', f'<vector {A} android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#FFFFFF" android:pathData="M24,2.5a6.5,6.5 0,1 1,-0.01 0z"/><path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M6,18h36v13c0,10 -8,15 -18,15s-18,-5 -18,-15z M12,24q12,9 24,0v4q-12,9 -24,0z"/></vector>')
 shutil.copy('icon-192.png', res+'/drawable/jeebi_large.png')
 put(res+'/drawable/widget_bg.xml', f'<shape {A} android:shape="oval"><solid android:color="#5B4BD6"/></shape>')
 put(res+'/layout/widget_add.xml', f'<FrameLayout {A} android:layout_width="match_parent" android:layout_height="match_parent"><TextView android:id="@+id/add" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="center" android:background="@drawable/widget_bg" android:gravity="center" android:text="+" android:textColor="#FFFFFF" android:textSize="34sp"/></FrameLayout>')
